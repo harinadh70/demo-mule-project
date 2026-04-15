@@ -1,0 +1,21 @@
+# ========================================
+# SIT Environment - Insurance Claims API
+# ========================================
+
+http:
+  host: "0.0.0.0"
+  port: "8081"
+
+db:
+  host: "insurance-sit-mysql.mysql.database.azure.com"
+  port: "3306"
+  name: "insurance_claims_sit"
+  user: "claims_sit_user"
+  password: "${secure::db.sit.password}"
+
+api:
+  autodiscovery:
+    id: "insurance-claims-api-sit"
+
+logging:
+  level: "DEBUG"

@@ -1,0 +1,496 @@
+{
+	"info": {
+		"_postman_id": "insurance-claims-api-demo",
+		"name": "Insurance Claims API",
+		"description": "MuleSoft Insurance Claims Management API - Demo Collection",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8081/api/v1",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Health Check",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/health",
+							"host": ["{{baseUrl}}"],
+							"path": ["health"]
+						},
+						"description": "Check API health and environment status"
+					},
+					"response": [
+						{
+							"name": "Health Check - Success",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/health",
+									"host": ["{{baseUrl}}"],
+									"path": ["health"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"status\": \"UP\",\n  \"service\": \"Insurance Claims API\",\n  \"version\": \"1.0.0\",\n  \"environment\": \"dev\",\n  \"timestamp\": \"2026-04-14T03:30:00Z\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Policies",
+			"item": [
+				{
+					"name": "Get All Policies",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/policies",
+							"host": ["{{baseUrl}}"],
+							"path": ["policies"]
+						},
+						"description": "Retrieve all active insurance policies"
+					},
+					"response": [
+						{
+							"name": "Get All Policies - Success",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/policies",
+									"host": ["{{baseUrl}}"],
+									"path": ["policies"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"count\": 10,\n  \"policies\": [\n    {\n      \"policyId\": 1,\n      \"policyNumber\": \"POL-2024-001\",\n      \"holderName\": \"John Smith\",\n      \"holderEmail\": \"john.smith@email.com\",\n      \"policyType\": \"AUTO\",\n      \"coverageAmount\": 50000.00,\n      \"premium\": 1200.00,\n      \"status\": \"ACTIVE\",\n      \"effectiveDate\": \"2024-01-15\",\n      \"expirationDate\": \"2025-01-15\"\n    },\n    {\n      \"policyId\": 2,\n      \"policyNumber\": \"POL-2024-002\",\n      \"holderName\": \"Sarah Johnson\",\n      \"holderEmail\": \"sarah.j@email.com\",\n      \"policyType\": \"HOME\",\n      \"coverageAmount\": 350000.00,\n      \"premium\": 2400.00,\n      \"status\": \"ACTIVE\",\n      \"effectiveDate\": \"2024-02-01\",\n      \"expirationDate\": \"2025-02-01\"\n    }\n  ]\n}"
+						}
+					]
+				},
+				{
+					"name": "Get Policy by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/policies/1",
+							"host": ["{{baseUrl}}"],
+							"path": ["policies", "1"]
+						},
+						"description": "Retrieve a specific policy by its ID"
+					},
+					"response": [
+						{
+							"name": "Get Policy - Found",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/policies/1",
+									"host": ["{{baseUrl}}"],
+									"path": ["policies", "1"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"policy\": {\n    \"policyId\": 1,\n    \"policyNumber\": \"POL-2024-001\",\n    \"holderName\": \"John Smith\",\n    \"holderEmail\": \"john.smith@email.com\",\n    \"policyType\": \"AUTO\",\n    \"coverageAmount\": 50000.00,\n    \"premium\": 1200.00,\n    \"status\": \"ACTIVE\",\n    \"effectiveDate\": \"2024-01-15\",\n    \"expirationDate\": \"2025-01-15\"\n  }\n}"
+						},
+						{
+							"name": "Get Policy - Not Found",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/policies/999",
+									"host": ["{{baseUrl}}"],
+									"path": ["policies", "999"]
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"body": "{\n  \"success\": false,\n  \"error\": \"Policy not found\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Get Policy - Not Found (404)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/policies/999",
+							"host": ["{{baseUrl}}"],
+							"path": ["policies", "999"]
+						},
+						"description": "Test 404 response for non-existent policy"
+					},
+					"response": []
+				},
+				{
+					"name": "Create New Policy",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"policyNumber\": \"POL-2026-011\",\n  \"holderName\": \"David Wilson\",\n  \"holderEmail\": \"david.wilson@email.com\",\n  \"policyType\": \"TRAVEL\",\n  \"coverageAmount\": 25000.00,\n  \"premium\": 450.00,\n  \"effectiveDate\": \"2026-04-15\",\n  \"expirationDate\": \"2027-04-15\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/policies",
+							"host": ["{{baseUrl}}"],
+							"path": ["policies"]
+						},
+						"description": "Create a new insurance policy"
+					},
+					"response": [
+						{
+							"name": "Create Policy - Success",
+							"originalRequest": {
+								"method": "POST",
+								"url": {
+									"raw": "{{baseUrl}}/policies",
+									"host": ["{{baseUrl}}"],
+									"path": ["policies"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"message\": \"Policy created successfully\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Claims",
+			"item": [
+				{
+					"name": "Get All Claims",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/claims",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims"]
+						},
+						"description": "Retrieve all insurance claims with policy details"
+					},
+					"response": [
+						{
+							"name": "Get All Claims - Success",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/claims",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"count\": 12,\n  \"claims\": [\n    {\n      \"claimId\": 1,\n      \"claimNumber\": \"CLM-20240201-001\",\n      \"policyId\": 1,\n      \"policyNumber\": \"POL-2024-001\",\n      \"claimantName\": \"John Smith\",\n      \"claimType\": \"ACCIDENT\",\n      \"description\": \"Rear-end collision at Main St intersection\",\n      \"claimAmount\": 15000.00,\n      \"approvedAmount\": 12000.00,\n      \"status\": \"APPROVED\",\n      \"filedDate\": \"2024-02-01\",\n      \"resolvedDate\": \"2024-03-15\"\n    },\n    {\n      \"claimId\": 2,\n      \"claimNumber\": \"CLM-20240315-002\",\n      \"policyId\": 2,\n      \"policyNumber\": \"POL-2024-002\",\n      \"claimantName\": \"Sarah Johnson\",\n      \"claimType\": \"NATURAL_DISASTER\",\n      \"description\": \"Storm damage to roof and siding\",\n      \"claimAmount\": 45000.00,\n      \"approvedAmount\": null,\n      \"status\": \"UNDER_REVIEW\",\n      \"filedDate\": \"2024-03-15\",\n      \"resolvedDate\": null\n    }\n  ]\n}"
+						}
+					]
+				},
+				{
+					"name": "Get Claim by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/claims/1",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims", "1"]
+						},
+						"description": "Retrieve a specific claim with full details"
+					},
+					"response": [
+						{
+							"name": "Get Claim - Found",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/claims/1",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims", "1"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"claim\": {\n    \"claimId\": 1,\n    \"claimNumber\": \"CLM-20240201-001\",\n    \"policyNumber\": \"POL-2024-001\",\n    \"holderName\": \"John Smith\",\n    \"claimantName\": \"John Smith\",\n    \"claimType\": \"ACCIDENT\",\n    \"description\": \"Rear-end collision at Main St intersection\",\n    \"claimAmount\": 15000.00,\n    \"approvedAmount\": 12000.00,\n    \"status\": \"APPROVED\",\n    \"filedDate\": \"2024-02-01\",\n    \"resolvedDate\": \"2024-03-15\"\n  }\n}"
+						}
+					]
+				},
+				{
+					"name": "Get Claim - Not Found (404)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/claims/999",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims", "999"]
+						},
+						"description": "Test 404 response for non-existent claim"
+					},
+					"response": [
+						{
+							"name": "Get Claim - Not Found",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/claims/999",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims", "999"]
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"body": "{\n  \"success\": false,\n  \"error\": \"Claim not found\"\n}"
+						}
+					]
+				},
+				{
+					"name": "File a New Claim (Valid Policy)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"policyId\": 3,\n  \"claimantName\": \"Mike Davis\",\n  \"claimType\": \"MEDICAL\",\n  \"description\": \"Emergency hospital visit - chest pain, overnight stay for observation and testing\",\n  \"claimAmount\": 8500.00\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/claims",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims"]
+						},
+						"description": "File a new claim against an active policy (policyId 3 = Mike Davis HEALTH policy)"
+					},
+					"response": [
+						{
+							"name": "File Claim - Success",
+							"originalRequest": {
+								"method": "POST",
+								"url": {
+									"raw": "{{baseUrl}}/claims",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"message\": \"Claim filed successfully\",\n  \"status\": \"SUBMITTED\"\n}"
+						}
+					]
+				},
+				{
+					"name": "File Claim - Invalid Policy (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"policyId\": 999,\n  \"claimantName\": \"Unknown Person\",\n  \"claimType\": \"THEFT\",\n  \"description\": \"Laptop stolen from car\",\n  \"claimAmount\": 2000.00\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/claims",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims"]
+						},
+						"description": "Test filing a claim against a non-existent policy - should return 400"
+					},
+					"response": [
+						{
+							"name": "File Claim - Invalid Policy",
+							"originalRequest": {
+								"method": "POST",
+								"url": {
+									"raw": "{{baseUrl}}/claims",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims"]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"body": "{\n  \"success\": false,\n  \"error\": \"Policy not found or not active. Cannot file claim.\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Approve a Claim",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"APPROVED\",\n  \"approvedAmount\": 7500.00\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/claims/4/status",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims", "4", "status"]
+						},
+						"description": "Approve claim #4 (Emily Brown's theft claim) with partial amount"
+					},
+					"response": [
+						{
+							"name": "Approve Claim - Success",
+							"originalRequest": {
+								"method": "PUT",
+								"url": {
+									"raw": "{{baseUrl}}/claims/4/status",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims", "4", "status"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"message\": \"Claim approved successfully\",\n  \"status\": \"APPROVED\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Reject a Claim",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"REJECTED\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/claims/5/status",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims", "5", "status"]
+						},
+						"description": "Reject claim #5"
+					},
+					"response": [
+						{
+							"name": "Reject Claim - Success",
+							"originalRequest": {
+								"method": "PUT",
+								"url": {
+									"raw": "{{baseUrl}}/claims/5/status",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims", "5", "status"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"message\": \"Claim rejected\",\n  \"status\": \"REJECTED\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Update Claim - Invalid Status (400)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"PENDING\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/claims/1/status",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims", "1", "status"]
+						},
+						"description": "Test invalid status value - should return 400"
+					},
+					"response": [
+						{
+							"name": "Update Claim - Invalid Status",
+							"originalRequest": {
+								"method": "PUT",
+								"url": {
+									"raw": "{{baseUrl}}/claims/1/status",
+									"host": ["{{baseUrl}}"],
+									"path": ["claims", "1", "status"]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"body": "{\n  \"success\": false,\n  \"error\": \"Invalid status. Use APPROVED or REJECTED.\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Dashboard",
+			"item": [
+				{
+					"name": "Dashboard Statistics",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/dashboard/stats",
+							"host": ["{{baseUrl}}"],
+							"path": ["dashboard", "stats"]
+						},
+						"description": "Get aggregated claims and policy statistics for the dashboard"
+					},
+					"response": [
+						{
+							"name": "Dashboard Stats - Success",
+							"originalRequest": {
+								"method": "GET",
+								"url": {
+									"raw": "{{baseUrl}}/dashboard/stats",
+									"host": ["{{baseUrl}}"],
+									"path": ["dashboard", "stats"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"body": "{\n  \"success\": true,\n  \"dashboard\": {\n    \"totalClaims\": 12,\n    \"claimsByStatus\": {\n      \"APPROVED\": 4,\n      \"REJECTED\": 2,\n      \"SUBMITTED\": 3,\n      \"UNDER_REVIEW\": 2,\n      \"CLOSED\": 1\n    },\n    \"financials\": {\n      \"totalClaimed\": 287500.00,\n      \"totalApproved\": 142000.00\n    },\n    \"activePolicies\": 8\n  }\n}"
+						}
+					]
+				}
+			]
+		}
+	]
+}

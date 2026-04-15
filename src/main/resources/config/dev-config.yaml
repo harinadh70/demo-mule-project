@@ -1,0 +1,21 @@
+# ========================================
+# DEV Environment - Insurance Claims API
+# ========================================
+
+http:
+  host: "0.0.0.0"
+  port: "8081"
+
+db:
+  host: "insurance-demo-mysql.mysql.database.azure.com"
+  port: "3306"
+  name: "insurance_claims"
+  user: "claimsadmin"
+  password: "ClaimsDemo2024"
+
+api:
+  autodiscovery:
+    id: "insurance-claims-api-dev"
+
+logging:
+  level: "DEBUG"

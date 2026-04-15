@@ -1,0 +1,496 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:db="http://www.mulesoft.org/schema/mule/db"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd">
+
+    <!-- Default environment (override via -Dmule.env=sit|uat|preprod|prod) -->
+    <global-property doc:name="Environment" name="mule.env" value="dev"/>
+
+    <!-- Load environment-specific YAML config -->
+    <configuration-properties doc:name="Configuration properties" file="config/${mule.env}-config.yaml"/>
+
+    <!-- HTTP Listener Configuration -->
+    <http:listener-config name="insurance-api-config" doc:name="HTTP Listener config">
+        <http:listener-connection host="${http.host}" port="${http.port}"/>
+    </http:listener-config>
+
+    <!-- APIkit Router Configuration -->
+    <apikit:config name="insurance-api-router" raml="api/insurance-claims-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" doc:name="Router"/>
+
+    <!-- Database Configuration -->
+    <db:config name="claims-db-config" doc:name="Database Config">
+        <db:my-sql-connection host="${db.host}" port="${db.port}"
+                              database="${db.name}"
+                              user="${db.user}" password="${db.password}">
+            <db:connection-properties>
+                <db:connection-property key="useSSL" value="true"/>
+                <db:connection-property key="requireSSL" value="true"/>
+                <db:connection-property key="serverTimezone" value="UTC"/>
+                <db:connection-property key="allowPublicKeyRetrieval" value="true"/>
+            </db:connection-properties>
+        </db:my-sql-connection>
+    </db:config>
+
+    <!-- ==================== MAIN API ROUTER ==================== -->
+	<flow name="insurance-claims-api-main">
+        <http:listener doc:name="Listener" config-ref="insurance-api-config" path="/api/v1/*"/>
+        <apikit:router doc:name="APIkit Router" config-ref="insurance-api-router"/>
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST" doc:name="On Error Propagate">
+                <set-variable variableName="httpStatus" value="400" doc:name="Set 400"/>
+                <ee:transform doc:name="400 Bad Request">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Bad request: " ++ error.description }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND" doc:name="On Error Propagate">
+                <set-variable variableName="httpStatus" value="404" doc:name="Set 404"/>
+                <ee:transform doc:name="404 Not Found">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Resource not found" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED" doc:name="On Error Propagate">
+                <set-variable variableName="httpStatus" value="405" doc:name="Set 405"/>
+                <ee:transform doc:name="405 Method Not Allowed">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Method not allowed" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="ANY" doc:name="On Error Propagate">
+                <set-variable variableName="httpStatus" value="500" doc:name="Set 500"/>
+                <ee:transform doc:name="500 Internal Server Error">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Internal server error" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+
+    <!-- ==================== POLICY ENDPOINTS ==================== -->
+
+    <!-- Get All Policies -->
+    <flow name="get:\policies:insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="Fetching all insurance policies"/>
+        <db:select doc:name="Select all policies" config-ref="claims-db-config">
+            <db:sql>SELECT policy_id, policy_number, holder_name, holder_email,
+                           policy_type, coverage_amount, premium, status,
+                           effective_date, expiration_date, created_at
+                    FROM policies WHERE status != 'DELETED' ORDER BY created_at DESC</db:sql>
+        </db:select>
+        <ee:transform doc:name="Transform to JSON">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  success: true,
+  count: sizeOf(payload),
+  policies: payload map {
+    policyId: $.policy_id,
+    policyNumber: $.policy_number,
+    holderName: $.holder_name,
+    holderEmail: $.holder_email,
+    policyType: $.policy_type,
+    coverageAmount: $.coverage_amount,
+    premium: $.premium,
+    status: $.status,
+    effectiveDate: $.effective_date,
+    expirationDate: $.expiration_date
+  }
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- Get Policy by ID -->
+    <flow name="get:\policies\(policyId):insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="#['Fetching policy: ' ++ attributes.uriParams.policyId]"/>
+        <db:select doc:name="Select policy by ID" config-ref="claims-db-config">
+            <db:sql>SELECT * FROM policies WHERE policy_id = :policyId</db:sql>
+            <db:input-parameters><![CDATA[#[{ policyId: attributes.uriParams.policyId }]]]></db:input-parameters>
+        </db:select>
+        <choice doc:name="Check if found">
+            <when expression="#[sizeOf(payload) > 0]">
+                <ee:transform doc:name="Transform policy">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var p = payload[0]
+---
+{
+  success: true,
+  policy: {
+    policyId: p.policy_id,
+    policyNumber: p.policy_number,
+    holderName: p.holder_name,
+    holderEmail: p.holder_email,
+    policyType: p.policy_type,
+    coverageAmount: p.coverage_amount,
+    premium: p.premium,
+    status: p.status,
+    effectiveDate: p.effective_date,
+    expirationDate: p.expiration_date
+  }
+}]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="404" doc:name="Set 404"/>
+                <ee:transform doc:name="404 Not Found">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Policy not found" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+
+    <!-- Create New Policy -->
+    <flow name="post:\policies:application\json:insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="Creating new insurance policy"/>
+        <ee:transform doc:name="Parse payload">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="policyData" value="#[payload]" doc:name="Save policy data"/>
+        <db:insert doc:name="Insert policy" config-ref="claims-db-config">
+            <db:sql>INSERT INTO policies (policy_number, holder_name, holder_email, policy_type,
+                                          coverage_amount, premium, status, effective_date, expiration_date)
+                    VALUES (:policyNumber, :holderName, :holderEmail, :policyType,
+                            :coverageAmount, :premium, 'ACTIVE', :effectiveDate, :expirationDate)</db:sql>
+            <db:input-parameters><![CDATA[#[{
+                policyNumber: vars.policyData.policyNumber,
+                holderName: vars.policyData.holderName,
+                holderEmail: vars.policyData.holderEmail,
+                policyType: vars.policyData.policyType,
+                coverageAmount: vars.policyData.coverageAmount,
+                premium: vars.policyData.premium,
+                effectiveDate: vars.policyData.effectiveDate,
+                expirationDate: vars.policyData.expirationDate
+            }]]]></db:input-parameters>
+        </db:insert>
+        <ee:transform doc:name="Success response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: true, message: "Policy created successfully" }]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- ==================== CLAIMS ENDPOINTS ==================== -->
+
+    <!-- Get All Claims -->
+    <flow name="get:\claims:insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="Fetching all insurance claims"/>
+        <db:select doc:name="Select all claims" config-ref="claims-db-config">
+            <db:sql>SELECT c.claim_id, c.claim_number, c.policy_id, p.policy_number,
+                           c.claimant_name, c.claim_type, c.description, c.claim_amount,
+                           c.approved_amount, c.status, c.filed_date, c.resolved_date
+                    FROM claims c
+                    JOIN policies p ON c.policy_id = p.policy_id
+                    ORDER BY c.filed_date DESC</db:sql>
+        </db:select>
+        <ee:transform doc:name="Transform to JSON">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  success: true,
+  count: sizeOf(payload),
+  claims: payload map {
+    claimId: $.claim_id,
+    claimNumber: $.claim_number,
+    policyId: $.policy_id,
+    policyNumber: $.policy_number,
+    claimantName: $.claimant_name,
+    claimType: $.claim_type,
+    description: $.description,
+    claimAmount: $.claim_amount,
+    approvedAmount: $.approved_amount,
+    status: $.status,
+    filedDate: $.filed_date,
+    resolvedDate: $.resolved_date
+  }
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- File a New Claim -->
+    <flow name="post:\claims:application\json:insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="Filing new insurance claim"/>
+        <ee:transform doc:name="Parse payload">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="claimData" value="#[payload]" doc:name="Save claim data"/>
+        <db:select doc:name="Validate active policy" config-ref="claims-db-config">
+            <db:sql>SELECT policy_id, status FROM policies WHERE policy_id = :policyId AND status = 'ACTIVE'</db:sql>
+            <db:input-parameters><![CDATA[#[{ policyId: vars.claimData.policyId }]]]></db:input-parameters>
+        </db:select>
+        <choice doc:name="Policy exists?">
+            <when expression="#[sizeOf(payload) > 0]">
+                <db:insert doc:name="Insert claim" config-ref="claims-db-config">
+                    <db:sql>INSERT INTO claims (claim_number, policy_id, claimant_name, claim_type,
+                                                description, claim_amount, status, filed_date)
+                            VALUES (:claimNumber, :policyId, :claimantName, :claimType,
+                                    :description, :claimAmount, 'SUBMITTED', CURDATE())</db:sql>
+                    <db:input-parameters><![CDATA[#[{
+                        claimNumber: "CLM-" ++ now() as String {format: "yyyyMMddHHmmss"},
+                        policyId: vars.claimData.policyId,
+                        claimantName: vars.claimData.claimantName,
+                        claimType: vars.claimData.claimType,
+                        description: vars.claimData.description,
+                        claimAmount: vars.claimData.claimAmount
+                    }]]]></db:input-parameters>
+                </db:insert>
+                <ee:transform doc:name="Success response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: true, message: "Claim filed successfully", status: "SUBMITTED" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="400" doc:name="Set 400"/>
+                <ee:transform doc:name="400 Bad Request">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Policy not found or not active. Cannot file claim." }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+
+    <!-- Get Claim by ID -->
+    <flow name="get:\claims\(claimId):insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="#['Fetching claim: ' ++ attributes.uriParams.claimId]"/>
+        <db:select doc:name="Select claim by ID" config-ref="claims-db-config">
+            <db:sql>SELECT c.*, p.policy_number, p.holder_name
+                    FROM claims c
+                    JOIN policies p ON c.policy_id = p.policy_id
+                    WHERE c.claim_id = :claimId</db:sql>
+            <db:input-parameters><![CDATA[#[{ claimId: attributes.uriParams.claimId }]]]></db:input-parameters>
+        </db:select>
+        <choice doc:name="Check if found">
+            <when expression="#[sizeOf(payload) > 0]">
+                <ee:transform doc:name="Transform claim">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var c = payload[0]
+---
+{
+  success: true,
+  claim: {
+    claimId: c.claim_id,
+    claimNumber: c.claim_number,
+    policyNumber: c.policy_number,
+    holderName: c.holder_name,
+    claimantName: c.claimant_name,
+    claimType: c.claim_type,
+    description: c.description,
+    claimAmount: c.claim_amount,
+    approvedAmount: c.approved_amount,
+    status: c.status,
+    filedDate: c.filed_date,
+    resolvedDate: c.resolved_date
+  }
+}]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="404" doc:name="Set 404"/>
+                <ee:transform doc:name="404 Not Found">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Claim not found" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+
+    <!-- Update Claim Status (Approve/Reject) -->
+    <flow name="put:\claims\(claimId)\status:application\json:insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="#['Updating claim status: ' ++ attributes.uriParams.claimId]"/>
+        <ee:transform doc:name="Parse payload">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="statusData" value="#[payload]" doc:name="Save status data"/>
+        <choice doc:name="Check status action">
+            <when expression="#[vars.statusData.status == 'APPROVED']">
+                <db:update doc:name="Approve claim" config-ref="claims-db-config">
+                    <db:sql>UPDATE claims SET status = 'APPROVED', approved_amount = :approvedAmount,
+                                              resolved_date = CURDATE()
+                            WHERE claim_id = :claimId</db:sql>
+                    <db:input-parameters><![CDATA[#[{
+                        claimId: attributes.uriParams.claimId,
+                        approvedAmount: vars.statusData.approvedAmount
+                    }]]]></db:input-parameters>
+                </db:update>
+                <ee:transform doc:name="Approved response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: true, message: "Claim approved successfully", status: "APPROVED" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </when>
+            <when expression="#[vars.statusData.status == 'REJECTED']">
+                <db:update doc:name="Reject claim" config-ref="claims-db-config">
+                    <db:sql>UPDATE claims SET status = 'REJECTED', approved_amount = 0,
+                                              resolved_date = CURDATE()
+                            WHERE claim_id = :claimId</db:sql>
+                    <db:input-parameters><![CDATA[#[{ claimId: attributes.uriParams.claimId }]]]></db:input-parameters>
+                </db:update>
+                <ee:transform doc:name="Rejected response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: true, message: "Claim rejected", status: "REJECTED" }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="400" doc:name="Set 400"/>
+                <ee:transform doc:name="400 Invalid Status">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ success: false, error: "Invalid status. Use APPROVED or REJECTED." }]]></ee:set-payload>
+                    </ee:message>
+                </ee:transform>
+            </otherwise>
+        </choice>
+    </flow>
+
+    <!-- ==================== DASHBOARD ==================== -->
+
+    <!-- Claims Dashboard Stats -->
+    <flow name="get:\dashboard\stats:insurance-api-router">
+        <logger level="INFO" doc:name="Log" message="Fetching claims dashboard statistics"/>
+        <scatter-gather doc:name="Scatter-Gather">
+            <route>
+                <db:select doc:name="Total claims" config-ref="claims-db-config">
+                    <db:sql>SELECT COUNT(*) as total_claims FROM claims</db:sql>
+                </db:select>
+            </route>
+            <route>
+                <db:select doc:name="Claims by status" config-ref="claims-db-config">
+                    <db:sql>SELECT status, COUNT(*) as count FROM claims GROUP BY status</db:sql>
+                </db:select>
+            </route>
+            <route>
+                <db:select doc:name="Financial totals" config-ref="claims-db-config">
+                    <db:sql>SELECT COALESCE(SUM(claim_amount), 0) as total_claimed,
+                                   COALESCE(SUM(approved_amount), 0) as total_approved
+                            FROM claims</db:sql>
+                </db:select>
+            </route>
+            <route>
+                <db:select doc:name="Active policies" config-ref="claims-db-config">
+                    <db:sql>SELECT COUNT(*) as active_policies FROM policies WHERE status = 'ACTIVE'</db:sql>
+                </db:select>
+            </route>
+        </scatter-gather>
+        <ee:transform doc:name="Transform dashboard">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  success: true,
+  dashboard: {
+    totalClaims: payload."0".payload[0].total_claims,
+    claimsByStatus: payload."1".payload reduce ((item, acc = {}) ->
+      acc ++ { (item.status): item.count }
+    ),
+    financials: {
+      totalClaimed: payload."2".payload[0].total_claimed,
+      totalApproved: payload."2".payload[0].total_approved
+    },
+    activePolicies: payload."3".payload[0].active_policies
+  }
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- Health Check -->
+    <flow name="get:\health:insurance-api-router">
+        <ee:transform doc:name="Health response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  status: "UP",
+  service: "Insurance Claims API",
+  version: "1.0.0",
+  environment: p('mule.env'),
+  timestamp: now() as String {format: "yyyy-MM-dd'T'HH:mm:ss'Z'"}
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+</mule>

@@ -1,0 +1,246 @@
+#%RAML 1.0
+title: Insurance Claims API
+version: v1
+baseUri: http://{environment}.example.com/api/{version}
+baseUriParameters:
+  environment:
+    type: string
+    enum: [dev, sit, uat, preprod, prod]
+mediaType: application/json
+
+types:
+  Policy:
+    type: object
+    properties:
+      policyId?: integer
+      policyNumber: string
+      holderName: string
+      holderEmail: string
+      policyType:
+        type: string
+        enum: [AUTO, HOME, HEALTH, LIFE, TRAVEL, COMMERCIAL]
+      coverageAmount: number
+      premium: number
+      status?:
+        type: string
+        enum: [ACTIVE, EXPIRED, CANCELLED, SUSPENDED, DELETED]
+      effectiveDate: date-only
+      expirationDate: date-only
+    example:
+      policyNumber: "POL-2024-001"
+      holderName: "John Smith"
+      holderEmail: "john.smith@email.com"
+      policyType: "AUTO"
+      coverageAmount: 50000.00
+      premium: 1200.00
+      effectiveDate: "2024-01-01"
+      expirationDate: "2025-01-01"
+
+  PolicyResponse:
+    type: object
+    properties:
+      success: boolean
+      policy: Policy
+
+  PoliciesResponse:
+    type: object
+    properties:
+      success: boolean
+      count: integer
+      policies: Policy[]
+
+  Claim:
+    type: object
+    properties:
+      claimId?: integer
+      claimNumber?: string
+      policyId: integer
+      policyNumber?: string
+      claimantName: string
+      claimType:
+        type: string
+        enum: [ACCIDENT, THEFT, NATURAL_DISASTER, MEDICAL, LIABILITY, PROPERTY_DAMAGE]
+      description: string
+      claimAmount: number
+      approvedAmount?: number
+      status?:
+        type: string
+        enum: [SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, CLOSED]
+      filedDate?: date-only
+      resolvedDate?: date-only
+    example:
+      policyId: 1
+      claimantName: "John Smith"
+      claimType: "ACCIDENT"
+      description: "Vehicle rear-ended at intersection"
+      claimAmount: 15000.00
+
+  ClaimResponse:
+    type: object
+    properties:
+      success: boolean
+      claim: Claim
+
+  ClaimsResponse:
+    type: object
+    properties:
+      success: boolean
+      count: integer
+      claims: Claim[]
+
+  ClaimStatusUpdate:
+    type: object
+    properties:
+      status:
+        type: string
+        enum: [APPROVED, REJECTED]
+      approvedAmount?: number
+    example:
+      status: "APPROVED"
+      approvedAmount: 12000.00
+
+  DashboardStats:
+    type: object
+    properties:
+      success: boolean
+      dashboard:
+        type: object
+        properties:
+          totalClaims: integer
+          claimsByStatus: object
+          financials:
+            type: object
+            properties:
+              totalClaimed: number
+              totalApproved: number
+          activePolicies: integer
+
+  SuccessResponse:
+    type: object
+    properties:
+      success: boolean
+      message: string
+
+  ErrorResponse:
+    type: object
+    properties:
+      success: boolean
+      error: string
+
+  HealthResponse:
+    type: object
+    properties:
+      status: string
+      service: string
+      version: string
+      environment: string
+      timestamp: string
+
+/policies:
+  description: Insurance Policy Management
+  get:
+    displayName: Get All Policies
+    description: Retrieve all active insurance policies
+    responses:
+      200:
+        body:
+          type: PoliciesResponse
+  post:
+    displayName: Create Policy
+    description: Create a new insurance policy
+    body:
+      type: Policy
+    responses:
+      201:
+        body:
+          type: SuccessResponse
+      400:
+        body:
+          type: ErrorResponse
+
+  /{policyId}:
+    uriParameters:
+      policyId:
+        type: integer
+        description: Unique policy identifier
+    get:
+      displayName: Get Policy by ID
+      description: Retrieve a specific policy by its ID
+      responses:
+        200:
+          body:
+            type: PolicyResponse
+        404:
+          body:
+            type: ErrorResponse
+
+/claims:
+  description: Insurance Claims Management
+  get:
+    displayName: Get All Claims
+    description: Retrieve all insurance claims with policy details
+    responses:
+      200:
+        body:
+          type: ClaimsResponse
+  post:
+    displayName: File a Claim
+    description: File a new insurance claim against an active policy
+    body:
+      type: Claim
+    responses:
+      201:
+        body:
+          type: SuccessResponse
+      400:
+        body:
+          type: ErrorResponse
+
+  /{claimId}:
+    uriParameters:
+      claimId:
+        type: integer
+        description: Unique claim identifier
+    get:
+      displayName: Get Claim by ID
+      description: Retrieve a specific claim with full details
+      responses:
+        200:
+          body:
+            type: ClaimResponse
+        404:
+          body:
+            type: ErrorResponse
+
+    /status:
+      put:
+        displayName: Update Claim Status
+        description: Approve or reject an insurance claim
+        body:
+          type: ClaimStatusUpdate
+        responses:
+          200:
+            body:
+              type: SuccessResponse
+          400:
+            body:
+              type: ErrorResponse
+
+/dashboard:
+  /stats:
+    get:
+      displayName: Dashboard Statistics
+      description: Get aggregated claims and policy statistics
+      responses:
+        200:
+          body:
+            type: DashboardStats
+
+/health:
+  get:
+    displayName: Health Check
+    description: API health and environment status
+    responses:
+      200:
+        body:
+          type: HealthResponse

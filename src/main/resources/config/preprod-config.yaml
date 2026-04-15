@@ -1,0 +1,21 @@
+# ========================================
+# PRE-PROD Environment - Insurance Claims API
+# ========================================
+
+http:
+  host: "0.0.0.0"
+  port: "8081"
+
+db:
+  host: "insurance-preprod-mysql.mysql.database.azure.com"
+  port: "3306"
+  name: "insurance_claims_preprod"
+  user: "claims_preprod_user"
+  password: "${secure::db.preprod.password}"
+
+api:
+  autodiscovery:
+    id: "insurance-claims-api-preprod"
+
+logging:
+  level: "INFO"
